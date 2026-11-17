@@ -57,8 +57,8 @@ button,input,select{font:inherit}button{cursor:pointer}a{color:inherit;text-deco
      </div>
      <div style="margin-top:20px" class="cardhead"><h3>Custom condition builder</h3><button class="btn subtle" id="addCondition">+ Add condition</button></div>
      <div id="conditions"></div>
-     <div class="actions"><button class="btn primary" id="downloadScanner">Download scanner config</button><button class="btn" id="resetScanner">Reset filters</button><a class="btn" href="https://github.com/deekshithCcc/my-backtesting/actions/workflows/historical_scanner.yml" target="_blank" rel="noopener">Open scan workflow ↗</a></div>
-     <div class="notice">The scanner engine runs in GitHub Actions against Cloudflare R2. This page builds the matching configuration; use the workflow link to launch a scan. Results can be loaded below. The browser does not receive R2 credentials.</div>
+     <div class="actions"><button class="btn primary" id="runScanner">▶ Run scan on GitHub</button><button class="btn" id="downloadScanner">Download scanner config</button><button class="btn" id="resetScanner">Reset filters</button></div>
+     <div class="notice" id="scannerRunNotice">Tap <b>Run scan on GitHub</b>. Your scanner rules will be copied automatically. On GitHub, enter the scan date, choose the ticker limit, paste the copied JSON into <b>config_json</b>, then tap <b>Run workflow</b>. Results remain private in the workflow artifact. The browser never receives R2 credentials.</div>
     </div>
    </div>
    <div>
@@ -164,6 +164,23 @@ $("#addCondition").onclick=()=>addRule();
 $("#resetScanner").onclick=resetRules;
 $$("[data-preset]").forEach(b=>b.onclick=()=>{const p=b.dataset.preset;b.classList.toggle("on");if(p==="stack"){if(b.classList.contains("on")){resetRules()}else{$$("#conditions .condition").slice(0,4).forEach(x=>x.remove())}}else{const r={adr:{left:"ADR_15",operator:">",right:"3"},up:{left:"UP_POCKET_PIVOT",operator:"==",right:"true"},down:{left:"DOWN_POCKET_PIVOT",operator:"==",right:"true"}}[p];const found=$$("#conditions .condition").some(x=>x.querySelector(".lhs").value===r.left);if(!found)addRule(r)}});
 $("#downloadScanner").onclick=()=>saveJSON(config(),"scanner_config.json");
+$("#runScanner").onclick=()=>{
+ const workflowUrl="https://github.com/deekshithCcc/my-backtesting/actions/workflows/historical_scanner.yml";
+ const tab=window.open(workflowUrl,"_blank","noopener");
+ const payload=JSON.stringify(config(),null,2);
+ const notice=$("#scannerRunNotice");
+ const copy=async()=>{
+  try{
+   await navigator.clipboard.writeText(payload);
+   notice.innerHTML="<b>Scanner config copied ✓</b> — GitHub workflow opened. Enter the scan date and ticker limit, paste the JSON into <b>config_json</b>, and press <b>Run workflow</b>.";
+  }catch(e){
+   saveJSON(config(),"scanner_config.json");
+   notice.innerHTML="<b>Workflow opened.</b> Clipboard access was blocked, so scanner_config.json was downloaded. Open it, copy its contents, and paste into GitHub's <b>config_json</b> field.";
+  }
+ };
+ if(!tab){notice.textContent="Your browser blocked the new tab. Allow pop-ups for this site, then tap Run scan again.";return}
+ copy();
+};
 function readScanSettings(){return {scanDate:$("#scanDate").value,scanLimit:$("#scanLimit").value,logic:$("#logic").value,adrPeriod:$("#adrPeriod").value,conditions:$("#conditions .condition").map(d=>({left:d.querySelector(".lhs").value,operator:d.querySelector(".op").value,right:d.querySelector(".rightval").value})),presets:$("[data-preset]").filter(b=>b.classList.contains("on")).map(b=>b.dataset.preset)}}
 function applyScanSettings(x){if(!x)return;["scanDate","scanLimit","logic","adrPeriod"].forEach(k=>{if(x[k]!==undefined)$("#"+k).value=x[k]});if(Array.isArray(x.conditions)){ $("#conditions").innerHTML="";x.conditions.forEach(addRule)}if(Array.isArray(x.presets))$("[data-preset]").forEach(b=>b.classList.toggle("on",x.presets.includes(b.dataset.preset)))}
 $("#saveScanSettings").onclick=()=>{localStorage.setItem("northstarScannerSettings",JSON.stringify(readScanSettings()));const b=$("#saveScanSettings");b.textContent="Settings saved ✓";setTimeout(()=>b.textContent="Save scan settings",1800)};
